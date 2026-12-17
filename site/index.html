@@ -202,6 +202,19 @@ async function getSynop(st, from, to) {
   try { const mt = await (await fetch('/data/meta.json')).json(); note('أرشيف SYNOP في GitHub، آخر تحديث: ' + mt.updated.slice(0, 16).replace('T', ' ') + ' UTC.'); } catch (e) {}
   if (missing) note('الأرشيف لا يغطي ' + missing + ' شهرًا من ' + total + ' في هذه الفترة بعد (قيد التعبئة أو غير متوفر). هذه الأشهر لا تعني هطولًا صفريًا.');
   if (noArch) note(noArch + ' شهرًا قبل بداية أرشيف Ogimet (1999) أو بلا بيانات.');
+
+  const pairUp = (obs) => {
+    const m = new Map(); for (const o of obs) if (o.mm !== null && o.mm !== undefined && o.p === 12) m.set(o.t, o);
+    for (const r of out) if (r.source === 'SYNOP_2x12h') {
+      const d2 = addDays(r.date, 1), a = m.get(r.date + ' 12:00'), b = m.get(d2 + ' 00:00');
+      if (!a || !b) continue;
+      r.note = 'الرصدتان: ' + r.date + ' 12:00 UTC = ' + a.mm + ' مم، ' + d2 + ' 00:00 UTC = ' + b.mm + ' مم (12 س لكل منهما)' + (a.mm === b.mm ? ' — متطابقتان تمامًا: الأرجح تكرار للرصدة نفسها، فقد تكون القيمة الفعلية ' + a.mm + ' مم وليس ' + r.mm + ' مم.' : '.');
+    }
+  };
+  const yrs = [...new Set(out.filter((r) => r.source === 'SYNOP_2x12h').map((r) => r.date.slice(0, 4)))];
+  const obs2 = [];
+  await Promise.all(yrs.map(async (y) => { try { const r = await fetch(`/data/obs/${st.wmo}/${y}.json`); if (!r.ok) return; const J = await r.json(); for (const arr of Object.values(J.months || {})) for (const o of arr) obs2.push({ t: o[0], mm: o[2], p: o[3] }); } catch (e) {} }));
+  pairUp(obs2);
   return { rows: out, stats };
 }
 function merge(g, s) {
