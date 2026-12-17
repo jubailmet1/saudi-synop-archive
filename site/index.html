@@ -257,11 +257,16 @@ function render(rows, from, to) {
   k.appendChild(kpi(String(wet.length), 'أيام هطول ≥ 0.1 مم'));
   k.appendChild(kpi(`${total.toFixed(1)} مم`, 'مجموع المسجّل فقط'));
   k.appendChild(kpi(mx ? `${mx.mm} مم` : '—', 'أعلى يوم', mx ? mx.date : ''));
+  const SUS = 100, SUSN = ' ⚠ قيمة مشكوك فيها (≥ 100 مم/يوم): تحقق منها بمحطة مجاورة أو بالسجلات الرسمية قبل الاعتماد عليها.';
+  const sus = rows.filter((r) => r.mm >= SUS);
+  for (const r of sus) if (!(r.note || '').includes('مشكوك')) r.note = (r.note || '') + SUSN;
+  if (sus.length) { k.appendChild(kpi(String(sus.length), '⚠ أيام ≥ 100 مم (للتحقق)')); note(`⚠ ${sus.length} يومًا بقيمة ≥ 100 مم: قد تكون حقيقية أو خطأ إرسال/ترميز. لم تُحذف، لكنها معلَّمة في الجدول.`); }
   const t = $('tbl'); t.textContent = '';
   const h = el('tr'); for (const c of ['التاريخ', 'مم', 'المصدر', 'ملاحظات']) h.appendChild(el('th', c)); t.appendChild(h);
   for (const r of rows) {
     const tr = el('tr'), d = el('td'); d.appendChild(el('span', r.date, 'ltr')); tr.appendChild(d);
-    tr.appendChild(el('td', String(r.mm)));
+    tr.appendChild(el('td', (r.mm >= SUS ? '⚠ ' : '') + String(r.mm)));
+    if (r.mm >= SUS) tr.style.background = 'var(--warnbg)';
     const sc = el('td'); sc.appendChild(el('span', r.source, 'tag')); tr.appendChild(sc);
     tr.appendChild(el('td', r.note || '')); t.appendChild(tr);
   }
