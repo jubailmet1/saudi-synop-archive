@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة هطول محطات المملكة</title>
+<link rel="icon" href="data:,">
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('theme'); } catch (e) {}
+  if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<style>
+:root[data-theme="light"] { --bg:#eef2f6; --card:#ffffff; --ink:#14202e; --mut:#5a6b7d; --line:#d9e1e9; --accent:#1664d9; --accent-ink:#ffffff; --soft:#e8f0fd; --warn:#8a5300; --warnbg:#fff4e0; --err:#a3231a; --errbg:#fdecea; --bar:#1664d9; --shadow:0 1px 3px rgba(20,32,46,.08); }
+:root[data-theme="dark"]  { --bg:#0c1118; --card:#151c26; --ink:#e8eef5; --mut:#93a3b5; --line:#263140; --accent:#5aa2ff; --accent-ink:#06121f; --soft:#1a2738; --warn:#f0b24a; --warnbg:#2a2111; --err:#ff8b80; --errbg:#2f1614; --bar:#5aa2ff; --shadow:none; }
+* { box-sizing:border-box; }
+html { color-scheme: light dark; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui,"Segoe UI",Tahoma,sans-serif; line-height:1.6; }
+header { position:sticky; top:0; z-index:5; background:var(--card); border-bottom:1px solid var(--line); box-shadow:var(--shadow); }
+.bar { max-width:1080px; margin:0 auto; padding:10px 16px; display:flex; align-items:center; gap:10px; }
+.bar h1 { font-size:1.05rem; margin:0; flex:1; }
+.bar h1 small { display:block; font-weight:400; color:var(--mut); font-size:.75rem; }
+button, select, input { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+button { cursor:pointer; }
+button:hover { border-color:var(--accent); }
+button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
+button:disabled { opacity:.5; cursor:progress; }
+main { max-width:1080px; margin:0 auto; padding:16px; }
+.grid { display:grid; gap:12px; }
+.kpis { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-bottom:14px; }
+.stations { grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow:var(--shadow); }
+.kpi b { display:block; font-size:1.45rem; line-height:1.3; }
+.kpi span { color:var(--mut); font-size:.82rem; }
+.kpi small { display:block; color:var(--mut); font-size:.78rem; }
+.tools { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 12px; align-items:center; }
+.tools input[type=search] { flex:1; min-width:160px; }
+.chip { border-radius:999px; padding:5px 12px; font-size:.85rem; }
+.chip.on { background:var(--soft); border-color:var(--accent); color:var(--accent); font-weight:600; }
+.sc { text-align:start; width:100%; display:block; }
+.sc h3 { margin:0 0 2px; font-size:1.05rem; }
+.sc .meta { color:var(--mut); font-size:.82rem; }
+.cov { height:6px; background:var(--line); border-radius:4px; overflow:hidden; margin:10px 0 4px; }
+.cov i { display:block; height:100%; background:var(--bar); }
+.tag { display:inline-block; font-size:.74rem; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--mut); }
+.tag.ok { color:var(--accent); border-color:var(--accent); }
+.period { margin-bottom:12px; }
+.period .ctl { margin-bottom:2px; }
+.big { font-size:1.35rem; font-weight:700; line-height:1.3; }
+.back { margin-bottom:12px; display:inline-flex; gap:6px; align-items:center; font-weight:600; }
+.ctl { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+.ctl label.wide { flex:1 1 100%; }
+.ctl label.wide select { width:100%; }
+.ctl label { display:flex; flex-direction:column; gap:4px; font-size:.82rem; color:var(--mut); }
+.quick { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.note { border-inline-start:4px solid var(--warn); background:var(--warnbg); color:var(--ink); padding:8px 12px; border-radius:8px; font-size:.9rem; margin-top:10px; }
+.note.err { border-color:var(--err); background:var(--errbg); }
+.prog { height:5px; background:var(--line); border-radius:3px; margin-top:10px; overflow:hidden; }
+.prog i { display:block; height:100%; width:0; background:var(--bar); transition:width .2s; }
+canvas { width:100%; height:240px; display:block; }
+.tw { max-height:420px; overflow:auto; margin-top:10px; }
+table { width:100%; border-collapse:collapse; font-size:.9rem; }
+th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:start; white-space:nowrap; }
+th { position:sticky; top:0; background:var(--card); color:var(--mut); font-weight:600; }
+.ltr { direction:ltr; unicode-bidi:isolate; display:inline-block; }
+h2 { margin:0 0 4px; font-size:1.25rem; }
+.sub { color:var(--mut); font-size:.88rem; margin:0 0 12px; }
+footer { color:var(--mut); font-size:.8rem; padding:8px 4px 28px; }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>لوحة هطول المملكة<small>أرشيف SYNOP + GHCN</small></h1>
+    <button id="themeBtn" aria-label="تبديل الوضع الليلي والنهاري"></button>
+  </div>
+</header>
+
+<main>
+  <section id="stationView">
+    <h2>هطول محطات المملكة — قراءة مباشرة من المصدر</h2>
+    <p class="sub">GHCN-Daily يُقرأ مباشرة من NOAA، وSYNOP من أرشيف محفوظ في GitHub (مفكوك من رسائل Ogimet) فيُحمَّل بسرعة حتى لسنوات طويلة.</p>
+    <div class="grid kpis" id="kpis0"></div>
+    <div class="card">
+      <div class="ctl">
+        <label class="wide">المحطة <select id="station"></select></label>
+        <label>المصدر
+          <select id="source">
+            <option value="ghcnd">GHCN-Daily (تاريخي)</option>
+            <option value="synop">SYNOP (أرشيف GitHub)</option>
+            <option value="both">الاثنان معًا</option>
+          </select>
+        </label>
+        <label>من <input type="date" id="from" min="1949-01-01"></label>
+        <label>إلى <input type="date" id="to"></label>
+        <button class="primary" id="go">اعرض</button>
+        <button id="csv" disabled>تنزيل CSV</button>
+      </div>
+      <div class="quick" id="quick"></div>
+      <div class="prog" id="prog" hidden><i id="progBar"></i></div>
+      <div id="msgs"></div>
+    </div>
+    <div id="results" hidden>
+      <div class="grid kpis" id="kpis" style="margin-top:12px"></div>
+      <div class="card"><canvas id="chart" role="img" aria-label="هطول يومي بالمليمتر"></canvas></div>
+      <div class="card" style="margin-top:12px"><div class="tw"><table id="tbl"></table></div></div>
+    </div>
+  </section>
+
+  <footer>
+    المصادر: NOAA NCEI GHCN-Daily، وأرشيف SYNOP المفكوك من رسائل Ogimet. غياب اليوم في GHCN لا يعني أنه صفر.
+    «يوم SYNOP» هنا نافذة 24 ساعة تنتهي 06 UTC (أو 12+12 ساعة)، وقد يختلف عن يوم المحطة في GHCN بيوم.
+  </footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = text; if (cls) e.className = cls; return e; };
+const iso = (d) => d.toISOString().slice(0, 10);
+const addDays = (s, n) => iso(new Date(Date.parse(s) + n * 864e5));
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+const SYNOP_CHUNK = 4, SYNOP_MAX_DAYS = 12000;
+let stations = [], current = [], cur = null, filter = 'all', lastRange = null, running = 0;
+
+/* ---------- theme ---------- */
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $('themeBtn').textContent = t === 'dark' ? '☀️ الوضع النهاري' : '🌙 الوضع الليلي';
+  try { localStorage.setItem('theme', t); } catch (e) {}
+  if (current.length && lastRange) draw(current, lastRange[0], lastRange[1]);
+}
+$('themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+/* ---------- helpers ---------- */
+async function api(path) {
+  const r = await fetch(path);
+  const j = await r.json().catch(() => ({ error: 'رد غير مفهوم من الخادم' }));
+  if (!r.ok) throw new Error(j.error || ('خطأ ' + r.status));
+  return j;
+}
+const cover = (s) => (s.ghcn_days && s.ghcn_first ? Math.min(100, Math.round((100 * s.ghcn_days) / daysBetween(s.ghcn_first, s.ghcn_last))) : 0);
+const kind = (s) => (!s.ghcn_days ? 'none' : s.ghcn_days >= 3000 ? 'dense' : 'sparse');
+function kpi(value, label, sub) {
+  const d = el('div', undefined, 'card kpi');
+  d.appendChild(el('b', value)); d.appendChild(el('span', label));
+  if (sub) { const s = el('small'); const b = el('span', sub, 'ltr'); s.appendChild(b); d.appendChild(s); }
+  return d;
+}
+
+/* ---------- station picker ---------- */
+function selectStation(wmo) {
+cur = stations.find((x) => x.wmo === wmo) || stations[0];
+const useGhcn = !!cur.ghcn_days;
+const keep = !!window.__st; window.__st = 1;
+if (!useGhcn) $('source').value = 'synop'; else if (!keep) $('source').value = 'ghcnd';
+if (!keep || (!useGhcn && daysBetween($('from').value, $('to').value) > SYNOP_MAX_DAYS)) {
+const end = useGhcn ? cur.ghcn_last : iso(new Date());
+$('to').value = end; $('from').value = addDays(end, useGhcn ? -364 : -29);
+}
+const q = $('quick'); q.textContent = '';
+const mk = (label, days, src) => { const b = el('button', label, 'chip'); b.onclick = () => { if (src) $('source').value = src; const e2 = src === 'synop' ? iso(new Date()) : (useGhcn ? cur.ghcn_last : iso(new Date())); $('to').value = e2; $('from').value = days ? addDays(e2, -days + 1) : (cur.ghcn_first || addDays(e2, -29)); run(); }; q.appendChild(b); };
+if (useGhcn) { mk('آخر سنة مسجلة', 365, 'ghcnd'); mk('آخر 5 سنوات', 1826, 'ghcnd'); mk('كل السجل', 0, 'ghcnd'); }
+mk('آخر 30 يومًا (SYNOP)', 30, 'synop');
+$('results').hidden = true; $('csv').disabled = true; $('msgs').textContent = '';
+const k = $('kpis0'); k.textContent = '';
+if (useGhcn) { k.appendChild(kpi(cur.ghcn_days.toLocaleString('en-US'), 'يوم هطول مسجّل في GHCN')); k.appendChild(kpi(cur.ghcn_first.slice(0, 4), 'بداية السجل')); k.appendChild(kpi(cur.ghcn_last.slice(0, 4), 'آخر سجل')); }
+else k.appendChild(kpi('SYNOP', 'لا قيم هطول في GHCN لهذه المحطة'));
+if (useGhcn) run();
+}
+function note(text, err) { $('msgs').appendChild(el('div', text, 'note' + (err ? ' err' : ''))); }
+
+async function getGhcnd(st, from, to) {
+  const j = await api(`/api/ghcnd?id=${encodeURIComponent(st.id)}&from=${from}&to=${to}&v=2`);
+  return j.rows.map((r) => ({ date: r.date, mm: r.mm, source: 'GHCN', note: r.q ? 'علامة جودة: ' + r.q : '' }));
+}
+async function getSynop(st, from, to) {
+  const y1 = +from.slice(0, 4), y2 = +to.slice(0, 4), years = [];
+  for (let y = y1; y <= y2; y++) years.push(y);
+  $('prog').hidden = false;
+  let done = 0, next = 0; const files = new Array(years.length);
+  const worker = async () => { while (next < years.length) { const i = next++; const r = await fetch(`/data/daily/${st.wmo}/${years[i]}.json`); files[i] = r.ok ? await r.json().catch(() => null) : null; done++; $('progBar').style.width = (100 * done / years.length) + '%'; } };
+  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+  const out = [], stats = { messages: 0, iR: {} };
+  let missing = 0, noArch = 0, total = 0;
+  for (let i = 0; i < years.length; i++) {
+    for (let m = 1; m <= 12; m++) {
+      const mm = String(m).padStart(2, '0'), first = years[i] + '-' + mm + '-01', last = iso(new Date(Date.UTC(years[i], m, 0)));
+      if (last < from || first > to || first > iso(new Date())) continue;
+      total++;
+      const M = files[i] && files[i].months && files[i].months[mm];
+      if (!M) { missing++; continue; }
+      if (M.noArchive) { noArch++; continue; }
+      stats.messages += M.messages;
+      for (const [k, v] of Object.entries(M.iR || {})) stats.iR[k] = (stats.iR[k] || 0) + v;
+      for (const r of M.rows) if (r[0] >= from && r[0] <= to) out.push({ date: r[0], mm: r[1], source: 'SYNOP_' + r[2], note: (r[2] === '2x12h' ? 'مجموع نافذتين 12 س؛ إن تطابقتا فقد تكون إحداهما مكررة. ' : '') + (r[3] !== null && r[3] !== undefined ? 'تحقق 24س: ' + r[3] : '') });
+    }
+  }
+  try { const mt = await (await fetch('/data/meta.json')).json(); note('أرشيف SYNOP في GitHub، آخر تحديث: ' + mt.updated.slice(0, 16).replace('T', ' ') + ' UTC.'); } catch (e) {}
+  if (missing) note('الأرشيف لا يغطي ' + missing + ' شهرًا من ' + total + ' في هذه الفترة بعد (قيد التعبئة أو غير متوفر). هذه الأشهر لا تعني هطولًا صفريًا.');
+  if (noArch) note(noArch + ' شهرًا قبل بداية أرشيف Ogimet (1999) أو بلا بيانات.');
+  return { rows: out, stats };
+}
+function merge(g, s) {
+  const m = new Map();
+  for (const r of g) m.set(r.date, { ...r });
+  for (const r of s) {
+    const x = m.get(r.date);
+    if (x) x.note = (x.note ? x.note + ' · ' : '') + `SYNOP ${r.mm} (فرق ${(r.mm - x.mm).toFixed(1)})`;
+    else m.set(r.date, { ...r });
+  }
+  return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+async function run() {
+  const st = cur, src = $('source').value, from = $('from').value, to = $('to').value;
+  const token = ++running;
+  $('msgs').textContent = ''; $('results').hidden = true; $('csv').disabled = true;
+  if (!from || !to || from > to) return note('الفترة غير صحيحة', true);
+  $('go').disabled = true; $('prog').hidden = true; $('progBar').style.width = '0';
+  try {
+    let g = [], s = [], stats = null;
+    if (src !== 'synop') {
+      if (!st.ghcn_days) note('هذه المحطة بلا قيم هطول في GHCN.');
+      else { g = await getGhcnd(st, from, to); if (g.length < 0.5 * daysBetween(from, to)) note('عدد الأيام المسجلة قليل: غياب اليوم في GHCN لا يعني صفرًا، فلا تُحسب مجاميع من هذه الفترة دون حذر.'); }
+    }
+    let eff = src;
+if (src === 'ghcnd' && st.ghcn_days && !g.length && daysBetween(from, to) <= SYNOP_MAX_DAYS && from >= '1999-01-01') { eff = 'synop'; note('لا قيم لهذه الفترة في GHCN، فعُرضت من أرشيف SYNOP لأنه يغطي ما بعد 1999.'); }
+if (eff !== 'ghcnd') { const r = await getSynop(st, from, to); s = r.rows; stats = r.stats; }
+    if (token !== running) return;
+    const rows = eff === 'ghcnd' ? g : eff === 'synop' ? s.sort((a, b) => a.date.localeCompare(b.date)) : merge(g, s);
+    render(rows, from, to);
+    if (stats) {
+      const tot = Object.values(stats.iR).reduce((a, b) => a + b, 0) || 1, p = (k) => Math.round((100 * (stats.iR[k] || 0)) / tot);
+      note(`SYNOP: ${stats.messages} رسالة. الهطول «غير متاح» (iR=4) في ${p('4')}% منها و«صفر» (iR=3) في ${p('3')}%. الأيام التي لا تكفي فيها المجموعات لا تظهر ولا تُقدَّر.`);
+    }
+    if (!rows.length) {
+let extra = '';
+if (eff !== 'synop' && st.ghcn_days) { try { const all = await getGhcnd(st, st.ghcn_first, st.ghcn_last); const ys = [...new Set(all.map((r) => r.date.slice(0, 4)))]; extra = ' السنوات التي لها قيم مسجلة في GHCN لهذه المحطة: ' + ys.join('، ') + '.'; } catch (e) {} }
+note('لا توجد قيم في هذه الفترة من المصدر المختار.' + extra);
+}
+  } catch (e) { note(e.message, true); }
+  $('go').disabled = false; $('prog').hidden = true;
+}
+$('go').onclick = run;
+
+function render(rows, from, to) {
+  current = rows; lastRange = [from, to];
+  $('results').hidden = false; $('csv').disabled = !rows.length;
+  const wet = rows.filter((r) => r.mm >= 0.1), total = rows.reduce((s, r) => s + r.mm, 0);
+  const mx = rows.reduce((a, r) => (!a || r.mm > a.mm ? r : a), null);
+  const k = $('kpis'); k.textContent = '';
+  k.appendChild(kpi(`${rows.length} من ${daysBetween(from, to)}`, 'أيام فيها قيمة'));
+  k.appendChild(kpi(String(wet.length), 'أيام هطول ≥ 0.1 مم'));
+  k.appendChild(kpi(`${total.toFixed(1)} مم`, 'مجموع المسجّل فقط'));
+  k.appendChild(kpi(mx ? `${mx.mm} مم` : '—', 'أعلى يوم', mx ? mx.date : ''));
+  const t = $('tbl'); t.textContent = '';
+  const h = el('tr'); for (const c of ['التاريخ', 'مم', 'المصدر', 'ملاحظات']) h.appendChild(el('th', c)); t.appendChild(h);
+  for (const r of rows) {
+    const tr = el('tr'), d = el('td'); d.appendChild(el('span', r.date, 'ltr')); tr.appendChild(d);
+    tr.appendChild(el('td', String(r.mm)));
+    const sc = el('td'); sc.appendChild(el('span', r.source, 'tag')); tr.appendChild(sc);
+    tr.appendChild(el('td', r.note || '')); t.appendChild(tr);
+  }
+  draw(rows, from, to);
+}
+
+function niceScale(mx) {
+  const raw = Math.max(mx, 1) / 4, e = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / e;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e;
+  return { step, top: step * Math.ceil(Math.max(mx, 1) / step) };
+}
+function draw(rows, from, to) {
+  const c = $('chart'), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  if (!W) return;
+  c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const cs = getComputedStyle(document.documentElement), mut = cs.getPropertyValue('--mut').trim(), bar = cs.getPropertyValue('--bar').trim(), line = cs.getPropertyValue('--line').trim();
+  const padL = 40, padB = 22, padT = 10, padR = 8, n = daysBetween(from, to);
+  const { step, top } = niceScale(Math.max(0, ...rows.map((r) => r.mm)));
+  const ph = H - padB - padT, pw = W - padL - padR;
+  g.font = '11px system-ui, sans-serif'; g.strokeStyle = line; g.fillStyle = mut; g.textAlign = 'right'; g.lineWidth = 1;
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    const y = Math.round(padT + ph - (ph * v) / top) + .5;
+    g.beginPath(); g.moveTo(padL, y); g.lineTo(W - padR, y); g.stroke();
+    g.fillText(step < 1 ? v.toFixed(1) : String(Math.round(v)), padL - 6, y + 4);
+  }
+  g.fillStyle = bar; const bw = Math.max(1.5, Math.min(16, pw / n - 1));
+  for (const r of rows) { const i = daysBetween(from, r.date) - 1, x = padL + (pw * i) / n, h = (ph * r.mm) / top; g.fillRect(x, padT + ph - h, bw, Math.max(h, 1)); }
+  g.fillStyle = mut; g.textAlign = 'left'; g.fillText(from, padL, H - 6); g.textAlign = 'right'; g.fillText(to, W - padR, H - 6);
+}
+window.addEventListener('resize', () => { if (current.length && lastRange && !$('results').hidden) draw(current, lastRange[0], lastRange[1]); });
+
+$('csv').onclick = () => {
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const body = ['date,mm,source,note', ...current.map((r) => [r.date, r.mm, r.source, esc(r.note)].join(','))].join('\n');
+  const a = el('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + body], { type: 'text/csv;charset=utf-8' }));
+  a.download = `precip_${cur.wmo}_${$('from').value}_${$('to').value}.csv`; a.click(); URL.revokeObjectURL(a.href);
+};
+
+(async function init() {
+applyTheme(document.documentElement.dataset.theme);
+stations = (await (await fetch('/stations.json?v=3', { cache: 'no-store' })).json()).map((s) => ({ ...s, ghcn_first: s.ghcn_first || '', ghcn_last: s.ghcn_last || '', ghcn_days: s.ghcn_days || 0 }));
+stations.sort((a, b) => b.ghcn_days - a.ghcn_days);
+const sel = $('station');
+for (const s of stations) { const o = el('option', `${s.ar} — ${s.wmo}` + (s.ghcn_days ? ` (GHCN ${s.ghcn_days} يوم)` : ' (SYNOP فقط)')); o.value = s.wmo; sel.appendChild(o); }
+sel.onchange = () => selectStation(sel.value);
+const def = stations.find((s) => s.wmo === '40437') || stations[0];
+sel.value = def.wmo; selectStation(def.wmo);
+})().catch((e) => { document.querySelector('main').prepend(el('div', 'تعذّر تحميل قائمة المحطات: ' + e.message, 'note err')); });
+</script>
+</body>
+</html>
