@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أمطار المحطات على تضاريس المملكة</title>
+<style>
+/* اتجاه التصميم: خريطة تضاريس ثلاثية الأبعاد داكنة بلون المطر، وأعمدة الهطول فوق المحطات */
+:root { --bg:#e9f2f9; --card:#fff; --ink:#10253a; --mut:#53697f; --line:#cfe0ee; --accent:#0a6fc2; --soft:#dcecf9; --stage:#dcecf8; --stage2:#a9c8e2; --warn:#8a5300; --warnbg:#fff4e0; color-scheme:light; }
+:root[data-theme="dark"] { --bg:#07111b; --card:#0e1b29; --ink:#e4f0fa; --mut:#8fa6bb; --line:#1d3247; --accent:#4db3ff; --soft:#12263a; --stage:#0b1d2f; --stage2:#04101b; --warn:#f0b24a; --warnbg:#2a2111; color-scheme:dark; }
+* { box-sizing:border-box; }
+html, body { margin:0; background:var(--bg); color:var(--ink); font-family:"Segoe UI",Tahoma,"Noto Sans Arabic",system-ui,sans-serif; line-height:1.55; }
+header { padding:16px; background:linear-gradient(160deg,#0a2f52,#0f4f86 60%,#2a8bd0); color:#fff; display:flex; gap:12px; align-items:center; justify-content:space-between; }
+header h1 { margin:0; font-size:1.25rem; text-wrap:balance; }
+header p { margin:3px 0 0; font-size:.85rem; color:rgba(255,255,255,.85); max-width:60ch; }
+header button { flex:none; background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.4); color:#fff; }
+main { max-width:1000px; margin:0 auto; padding:12px 14px 28px; display:flex; flex-direction:column; gap:12px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; }
+.ctl { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.ctl label { display:flex; flex-direction:column; gap:4px; font-size:.8rem; color:var(--mut); min-width:0; }
+select, input[type=date] { font:inherit; font-size:.92rem; padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); min-width:0; width:100%; }
+button { font:inherit; font-size:.9rem; padding:8px 13px; border-radius:10px; border:1px solid var(--line); background:var(--soft); color:var(--ink); cursor:pointer; }
+button:hover { border-color:var(--accent); }
+button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.chips button { font-size:.8rem; padding:5px 11px; border-radius:99px; }
+#stage { position:relative; height:min(72vh,600px); min-height:380px; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:radial-gradient(120% 90% at 50% 0%,var(--stage),var(--stage2)); touch-action:none; }
+#stage canvas { display:block; width:100%; height:100%; }
+#status { position:absolute; inset-inline:10px; top:10px; padding:6px 10px; border-radius:10px; background:var(--card); border:1px solid var(--line); font-size:.8rem; color:var(--mut); pointer-events:none; opacity:.95; }
+#info { position:absolute; inset-inline:10px; bottom:10px; padding:10px 12px; border-radius:12px; background:var(--card); border:1px solid var(--line); font-size:.85rem; display:none; }
+#info b { font-size:1.05rem; }
+#info small { color:var(--mut); display:block; }
+.day { display:flex; gap:10px; align-items:center; }
+.day input[type=range] { flex:1; min-width:0; }
+.day output { font-variant-numeric:tabular-nums; min-width:92px; text-align:end; font-weight:700; }
+.legend { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:.8rem; color:var(--mut); align-items:center; }
+.grad { width:130px; height:9px; border-radius:5px; display:inline-block; vertical-align:middle; background:linear-gradient(90deg,hsl(200,85%,60%),hsl(225,80%,50%),hsl(255,75%,45%),hsl(285,70%,42%)); }
+.gradT { width:130px; height:9px; border-radius:5px; display:inline-block; vertical-align:middle; background:linear-gradient(90deg,#2b6ea8,#6fae6a,#d8c58a,#a07848,#f2f2f2); }
+.notes { font-size:.83rem; color:var(--mut); }
+.notes ul { margin:0; padding-inline-start:18px; display:flex; flex-direction:column; gap:4px; }
+.notes b { color:var(--ink); }
+.warn { background:var(--warnbg); color:var(--warn); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:.83rem; }
+h2 { margin:0 0 8px; font-size:1rem; }
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>أمطار المحطات على تضاريس المملكة</h1>
+    <p>أعمدة الهطول المسجّل فوق محطات الأرصاد على مجسّم الارتفاعات. اختر الفترة والمصدر، وأدِر الخريطة بإصبعك.</p>
+  </div>
+  <button id="theme" aria-label="تبديل الوضع الليلي والنهاري">الوضع</button>
+</header>
+<main>
+  <section class="card" aria-label="اختيار البيانات">
+    <div class="ctl">
+      <label for="src">المصدر
+        <select id="src">
+          <option value="synop">SYNOP (أرشيف GitHub)</option>
+          <option value="ghcn">GHCN-Daily (NOAA)</option>
+        </select>
+      </label>
+      <label for="from">من <input type="date" id="from" min="1999-01-01"></label>
+      <label for="to">إلى <input type="date" id="to"></label>
+      <label for="mode">العرض
+        <select id="mode">
+          <option value="daily">يومي (مع تشغيل)</option>
+          <option value="total">مجموع الفترة</option>
+          <option value="cum">تراكمي حتى اليوم</option>
+        </select>
+      </label>
+    </div>
+    <div class="row chips" style="margin-top:10px">
+      <button id="go" class="primary">اعرض</button>
+      <button data-r="2009-11-24,2009-11-27">جدة 24–27 نوفمبر 2009</button>
+      <button data-r="last30">آخر 30 يومًا</button>
+      <button data-r="2025-12-01,2025-12-31">ديسمبر 2025</button>
+    </div>
+  </section>
+
+  <div id="stage"><div id="status">جارٍ تحميل التضاريس…</div><div id="info"></div></div>
+
+  <section class="card" aria-label="التحكم باليوم">
+    <div class="day">
+      <button id="play">تشغيل</button>
+      <input type="range" id="dayS" min="0" max="0" value="0" aria-label="اليوم">
+      <output id="dayO" for="dayS">—</output>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label for="exag" style="font-size:.82rem;color:var(--mut)">تكبير الارتفاعات</label>
+      <input type="range" id="exag" min="1" max="60" value="25" style="flex:1;min-width:120px">
+      <button id="rot" aria-pressed="false">تدوير تلقائي</button>
+    </div>
+  </section>
+
+  <section class="legend card" aria-label="المفتاح">
+    <span>الهطول (مم): <span class="grad"></span> قليل ← كثير</span>
+    <span>الارتفاع: <span class="gradT"></span> بحر ← جبال</span>
+    <span>عمود رمادي صغير: لا توجد بيانات في الفترة</span>
+    <span>حلقة زرقاء: بيانات متوفرة وبلا هطول</span>
+  </section>
+
+  <div id="warn" class="warn" style="display:none"></div>
+
+  <section class="card notes" aria-label="ملاحظات">
+    <h2>اقرأ قبل الاعتماد على الأرقام</h2>
+    <ul>
+      <li><b>المصادر:</b> أرشيف SYNOP المفكوك من رسائل Ogimet المخزّن في GitHub، وGHCN-Daily من NOAA. كلاهما من نشرات المحطات الوطنية، فهما ليسا مستقلين.</li>
+      <li><b>الغياب لا يعني الصفر:</b> في GHCN تتخلل البيانات فجوات كثيرة. في SYNOP يُعدّ اليوم بلا مجموعة هطول صفرًا ما دام الشهر مغطًّى بالرسائل، وقد يكون ذلك غير دقيق إن غابت رسائل.</li>
+      <li><b>SYNOP قد يضاعف:</b> اليوم المحسوب من رصدتي 12 ساعة قد يكون مكرّرًا (جدة 25-11-2009: 140 مم والأرجح 70). تعرض بطاقة المحطة نوع الحساب.</li>
+      <li><b>الارتفاعات:</b> نموذج Terrarium (AWS Terrain Tiles) بدقة نحو 2 كم، مكبَّر رأسيًا لتظهر الجبال. ارتفاع الأعمدة نسبي لأعلى قيمة في الفترة وليس بمقياس الارتفاع.</li>
+    </ul>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var Z = 6, X0 = 38, Y0 = 25, N = 5, K = 2.4, TS = 256, STEP = 4, MPU = 567000;
+  var TILE_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/';
+  var stations = [], elev = null, EW = TS * N;
+  var renderer, scene, camera, controls, terrain, geom, colAttr, posAttr, cols = [], dataBy = {}, dates = [], day = 0, timer = null, stState = null, picked = null;
+
+  function lonT(lon) { return (lon + 180) / 360 * 64; }
+  function latT(lat) { var r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 64; }
+  function sx(lon) { return (lonT(lon) - X0 - N / 2) * K; }
+  function sz(lat) { return (latT(lat) - Y0 - N / 2) * K; }
+  function exag() { return Number($('exag').value); }
+  function hOf(e) { return Math.max(e, 0) / MPU * K * exag(); }
+  function elevAt(lat, lon) {
+    if (!elev) return 0;
+    var px = (lonT(lon) - X0) * TS, py = (latT(lat) - Y0) * TS;
+    px = Math.max(0, Math.min(EW - 2, px)); py = Math.max(0, Math.min(EW - 2, py));
+    var x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0;
+    var a = elev[y0 * EW + x0], b = elev[y0 * EW + x0 + 1], c = elev[(y0 + 1) * EW + x0], d = elev[(y0 + 1) * EW + x0 + 1];
+    return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy;
+  }
+  function status(t) { var s = $('status'); s.textContent = t; s.style.display = t ? '' : 'none'; }
+  function iso(d) { return d.toISOString().slice(0, 10); }
+  function addDays(s, n) { return iso(new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5)); }
+  function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1; }
+
+  function terrColor(e, out) {
+    var c;
+    if (e <= 0) { var d = Math.min(1, -e / 1500); c = [0.10 - 0.06 * d, 0.30 - 0.15 * d, 0.50 - 0.2 * d]; }
+    else if (e < 300) { var t = e / 300; c = [0.42 + 0.30 * t, 0.62 + 0.04 * t, 0.36 + 0.10 * t]; }
+    else if (e < 1000) { var t2 = (e - 300) / 700; c = [0.72 - 0.10 * t2, 0.66 - 0.18 * t2, 0.46 - 0.12 * t2]; }
+    else if (e < 2000) { var t3 = (e - 1000) / 1000; c = [0.62 - 0.12 * t3, 0.48 - 0.06 * t3, 0.34 + 0.06 * t3]; }
+    else { var t4 = Math.min(1, (e - 2000) / 1200); c = [0.50 + 0.45 * t4, 0.42 + 0.53 * t4, 0.40 + 0.55 * t4]; }
+    out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
+  }
+
+  function loadTile(x, y) {
+    return new Promise(function (res) {
+      var im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = function () { res(im); }; im.onerror = function () { res(null); };
+      im.src = TILE_URL + Z + '/' + x + '/' + y + '.png';
+    });
+  }
+  async function loadTerrain() {
+    var jobs = [], i, j;
+    for (j = 0; j < N; j++) for (i = 0; i < N; i++) jobs.push(loadTile(X0 + i, Y0 + j));
+    var ims = await Promise.all(jobs), ok = ims.filter(Boolean).length;
+    if (ok < N * N * 0.6) return false;
+    var cv = document.createElement('canvas'); cv.width = EW; cv.height = EW;
+    var g = cv.getContext('2d', { willReadFrequently: true });
+    ims.forEach(function (im, k) { if (im) g.drawImage(im, (k % N) * TS, Math.floor(k / N) * TS); });
+    var px = g.getImageData(0, 0, EW, EW).data;
+    elev = new Float32Array(EW * EW);
+    for (var p = 0; p < EW * EW; p++) elev[p] = px[p * 4] * 256 + px[p * 4 + 1] + px[p * 4 + 2] / 256 - 32768;
+    return true;
+  }
+
+  function buildTerrain(flat) {
+    var M = EW / STEP + 1;
+    geom = new THREE.PlaneBufferGeometry(1, 1, M - 1, M - 1);
+    geom.rotateX(-Math.PI / 2);
+    posAttr = geom.attributes.position;
+    colAttr = new THREE.BufferAttribute(new Float32Array(posAttr.count * 3), 3);
+    geom.setAttribute('color', colAttr);
+    var tmp = [0, 0, 0];
+    for (var j = 0; j < M; j++) for (var i = 0; i < M; i++) {
+      var k = j * M + i, px = Math.min(EW - 1, i * STEP), py = Math.min(EW - 1, j * STEP);
+      var e = flat ? 0 : elev[py * EW + px];
+      posAttr.setXYZ(k, (i * STEP / TS - N / 2) * K, 0, (j * STEP / TS - N / 2) * K);
+      terrColor(flat ? 100 : e, tmp); colAttr.setXYZ(k, tmp[0], tmp[1], tmp[2]);
+    }
+    terrain = new THREE.Mesh(geom, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    scene.add(terrain);
+    terrain.userData.M = M;
+    applyExag();
+  }
+  function applyExag() {
+    if (!geom) return;
+    var M = terrain.userData.M;
+    for (var j = 0; j < M; j++) for (var i = 0; i < M; i++) {
+      var k = j * M + i, px = Math.min(EW - 1, i * STEP), py = Math.min(EW - 1, j * STEP);
+      posAttr.setY(k, elev ? hOf(elev[py * EW + px]) : 0);
+    }
+    posAttr.needsUpdate = true; geom.computeVertexNormals(); geom.computeBoundingSphere();
+    cols.forEach(function (c) { c.base = hOf(elevAt(c.st.lat, c.st.lon)); c.grp.position.y = c.base; });
+  }
+
+  function label(text, color) {
+    var c = document.createElement('canvas'); c.width = 512; c.height = 64;
+    var g = c.getContext('2d'); g.font = 'bold 38px Tahoma, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.65)'; g.strokeText(text, 256, 34); g.fillStyle = color; g.fillText(text, 256, 34);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+    sp.scale.set(2.6, 0.325, 1); sp.renderOrder = 10; return sp;
+  }
+
+  function buildColumns() {
+    stations.forEach(function (st) {
+      var grp = new THREE.Group();
+      var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1, 12).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0x3399ff }));
+      var dot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 14).translate(0, 0.025, 0), new THREE.MeshBasicMaterial({ color: 0x8e99a6 }));
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.017, 6, 28), new THREE.MeshBasicMaterial({ color: 0x4dc3ff }));
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.03;
+      var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 5, 8).translate(0, 2.5, 0), new THREE.MeshBasicMaterial({ visible: false }));
+      grp.add(bar, dot, ring, hit);
+      grp.position.set(sx(st.lon), 0, sz(st.lat));
+      scene.add(grp);
+      var c = { st: st, grp: grp, bar: bar, dot: dot, ring: ring, hit: hit, lab: null, base: 0 }; hit.userData.col = c;
+      cols.push(c);
+    });
+    applyExag();
+  }
+
+  // ---------- البيانات ----------
+  var yearCache = {};
+  async function jget(url) { try { var r = await fetch(url); if (!r.ok) return null; return await r.json(); } catch (e) { return null; } }
+  async function loadSynop(st, from, to) {
+    var daily = {}, cov = 0, total = daysBetween(from, to), y0 = +from.slice(0, 4), y1 = +to.slice(0, 4), types = {};
+    for (var y = y0; y <= y1; y++) {
+      var key = st.wmo + '/' + y;
+      if (!(key in yearCache)) yearCache[key] = await jget('/data/daily/' + st.wmo + '/' + y + '.json');
+      var d = yearCache[key]; if (!d || !d.months) continue;
+      Object.keys(d.months).forEach(function (mm) {
+        var m = d.months[mm]; if (!m || m.noArchive || !m.messages) return;
+        var ms = y + '-' + mm + '-01', me = addDays(iso(new Date(Date.UTC(y, +mm, 1))), 0);
+        var last = addDays(iso(new Date(Date.UTC(y, +mm, 1))), -1);
+        var a = ms > from ? ms : from, b = last < to ? last : to;
+        if (a <= b) { var nd = daysBetween(a, b), dim = +last.slice(8); cov += nd * Math.min(1, m.messages / (dim * 8)); }
+        (m.rows || []).forEach(function (r) { if (r[0] >= from && r[0] <= to && r[1] != null) { daily[r[0]] = r[1]; types[r[2]] = 1; } });
+      });
+    }
+    return { daily: daily, cov: Math.min(1, cov / total), has: cov > 0, types: Object.keys(types) };
+  }
+  async function loadGhcn(st, from, to) {
+    var j = await jget('/api/ghcnd?id=' + encodeURIComponent(st.id) + '&from=' + from + '&to=' + to + '&v=2');
+    var rows = (j && j.rows) || [], daily = {}, n = 0;
+    rows.forEach(function (r) { if (r.date >= from && r.date <= to) { daily[r.date] = r.mm; n++; } });
+    return { daily: daily, cov: n / daysBetween(from, to), has: n > 0, types: [] };
+  }
+  async function pool(items, n, fn) { var i = 0; await Promise.all(Array.from({ length: n }, async function () { while (i < items.length) { var k = i++; await fn(items[k]); } })); }
+
+  async function run() {
+    stop();
+    var from = $('from').value, to = $('to').value, src = $('src').value;
+    $('warn').style.display = 'none';
+    if (!from || !to || from > to) { status('اختر تاريخ بداية قبل النهاية.'); return; }
+    if (src === 'synop' && from < '1999-01-01') { status('أرشيف SYNOP يبدأ من 1999. غيّر التاريخ أو اختر GHCN.'); return; }
+    if (daysBetween(from, to) > 800) { status('الفترة أطول من 800 يوم. قلّصها.'); return; }
+    status('جارٍ جلب بيانات ' + stations.length + ' محطة…');
+    dataBy = {}; var done = 0;
+    await pool(stations, 6, async function (st) {
+      dataBy[st.id] = src === 'synop' ? await loadSynop(st, from, to) : await loadGhcn(st, from, to);
+      done++; if (done % 4 === 0) status('جارٍ الجلب ' + done + '/' + stations.length);
+    });
+    dates = []; for (var d = from; d <= to; d = addDays(d, 1)) dates.push(d);
+    day = 0;
+    if ($('mode').value !== 'total') { var best = -1; dates.forEach(function (dd, i) { var t = 0; stations.forEach(function (s) { t += dataBy[s.id].daily[dd] || 0; }); if (t > best) { best = t; day = i; } }); }
+    $('dayS').max = dates.length - 1; $('dayS').value = day;
+    var any = stations.filter(function (s) { return dataBy[s.id].has; }).length;
+    status(any ? '' : 'لا توجد بيانات لهذه الفترة والمصدر.');
+    var hint = [];
+    if (any && any < stations.length) hint.push('البيانات متوفرة لـ ' + any + ' محطة من ' + stations.length + ' في هذه الفترة.');
+    if (src === 'synop' && from < '2026-01-01') hint.push('أرشيف SYNOP قيد التعبئة لأشهر يناير–يونيو، فقد تظهر بعض الأشهر بلا بيانات.');
+    if (hint.length) { $('warn').textContent = hint.join(' '); $('warn').style.display = ''; }
+    render();
+  }
+
+  function valueOf(st, mode, di) {
+    var d = dataBy[st.id]; if (!d) return null;
+    if (mode === 'daily') return d.daily[dates[di]] || 0;
+    var s = 0, upto = mode === 'cum' ? di : dates.length - 1;
+    for (var i = 0; i <= upto; i++) s += d.daily[dates[i]] || 0; return s;
+  }
+  function colorFor(v, mx) { var t = Math.min(1, v / Math.max(mx, 1)); return new THREE.Color().setHSL((200 + 85 * t) / 360, 0.8, 0.6 - 0.18 * t); }
+
+  function render() {
+    if (!dates.length) return;
+    var mode = $('mode').value, mx = 1;
+    $('dayS').disabled = mode === 'total';
+    if (mode === 'daily') stations.forEach(function (s) { dates.forEach(function (d) { var v = dataBy[s.id].daily[d] || 0; if (v > mx) mx = v; }); });
+    else stations.forEach(function (s) { var v = valueOf(s, 'total', 0); if (v > mx) mx = v; });
+    $('dayO').textContent = mode === 'total' ? dates[0] + ' → ' + dates[dates.length - 1] : dates[day];
+    var ranked = [];
+    cols.forEach(function (c) {
+      var d = dataBy[c.st.id], v = d && d.has ? valueOf(c.st, mode, day) : null;
+      c.v = v;
+      c.bar.visible = v !== null && v > 0; c.ring.visible = v !== null && v === 0; c.dot.visible = v === null;
+      if (c.bar.visible) { c.bar.scale.y = Math.max(0.07, v / mx * 3.4); c.bar.material.color.copy(colorFor(v, mx)); ranked.push(c); }
+      if (c.lab) { c.grp.remove(c.lab); c.lab.material.map.dispose(); c.lab.material.dispose(); c.lab = null; }
+    });
+    ranked.sort(function (a, b) { return b.v - a.v; }).slice(0, 7).forEach(function (c) {
+      c.lab = label(c.st.ar + ' ' + (Math.round(c.v * 10) / 10), '#ffffff');
+      c.lab.position.set(0, c.bar.scale.y + 0.28, 0); c.grp.add(c.lab);
+    });
+    if (picked) showInfo(picked);
+  }
+
+  function showInfo(c) {
+    picked = c; var el = $('info'); var d = dataBy[c.st.id];
+    if (!d) { el.style.display = 'none'; return; }
+    var mode = $('mode').value, v = c.v;
+    var lab = mode === 'daily' ? 'اليوم ' + dates[day] : mode === 'cum' ? 'حتى ' + dates[day] : 'مجموع الفترة';
+    var cov = Math.round(d.cov * 100);
+    var tp = d.types && d.types.length ? 'نوع الحساب: ' + d.types.join('، ') + (d.types.indexOf('2x12h') >= 0 ? ' (قد يكون مضاعفًا)' : '') : '';
+    el.innerHTML = '<b>' + c.st.ar + '</b> · ' + (v === null ? 'لا بيانات' : (Math.round(v * 10) / 10) + ' مم') + '<small>' + lab + ' · تغطية الفترة ' + cov + '% · ارتفاع المحطة ' + Math.round(c.st.elev) + ' م</small>' + (tp ? '<small>' + tp + '</small>' : '');
+    el.style.display = 'block';
+  }
+
+  function stop() { if (timer) { clearInterval(timer); timer = null; $('play').textContent = 'تشغيل'; } }
+  function setDay(d) { day = d; $('dayS').value = d; render(); }
+
+  // ---------- المشهد ----------
+  function init3d() {
+    var st = $('stage');
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { status('متصفحك لا يدعم الرسم ثلاثي الأبعاد (WebGL).'); return false; }
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    st.insertBefore(renderer.domElement, st.firstChild);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+    camera.position.set(0, 11.5, 15.5);
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0, 0.9); controls.enableDamping = true; controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03; controls.minDistance = 2.5; controls.maxDistance = 30; controls.autoRotateSpeed = 1.1;
+    scene.add(new THREE.AmbientLight(0xffffff, 0.62));
+    var sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(-6, 8, 5); scene.add(sun);
+    function size() { var w = st.clientWidth, h = st.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 520 ? 60 : 40; camera.updateProjectionMatrix(); }
+    size(); window.addEventListener('resize', size);
+    (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+    var down = null;
+    renderer.domElement.addEventListener('pointerdown', function (e) { down = [e.clientX, e.clientY]; });
+    renderer.domElement.addEventListener('pointerup', function (e) {
+      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+      var r = renderer.domElement.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+      var rc = new THREE.Raycaster(); rc.setFromCamera(m, camera);
+      var hits = rc.intersectObjects(cols.map(function (c) { return c.hit; }), false);
+      if (hits.length) showInfo(hits[0].object.userData.col); else { picked = null; $('info').style.display = 'none'; }
+    });
+    return true;
+  }
+
+  function setTheme(t) { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('theme', t); } catch (e) {} }
+  async function boot() {
+    var t = null; try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    setTheme(t);
+    $('theme').onclick = function () { setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); };
+    $('from').value = '2009-11-24'; $('to').value = '2009-11-27'; $('to').max = iso(new Date());
+    var sj = await jget('/stations.json?v=3');
+    stations = (sj || []).filter(function (s) { return s.lat != null; });
+    if (!stations.length) { status('تعذّر تحميل قائمة المحطات.'); return; }
+    if (!init3d()) return;
+    var okT = false; try { okT = await loadTerrain(); } catch (e) {}
+    buildTerrain(!okT); buildColumns();
+    if (!okT) $('warn').textContent = 'تعذّر تحميل بيانات الارتفاعات من AWS، فتظهر الأعمدة على سطح مستوٍ.', $('warn').style.display = '';
+    status('');
+    $('go').onclick = run; $('mode').onchange = function () { stop(); render(); };
+    $('dayS').oninput = function () { stop(); setDay(+$('dayS').value); };
+    $('exag').oninput = applyExag;
+    $('play').onclick = function () {
+      if (timer) { stop(); return; }
+      if ($('mode').value === 'total') { $('mode').value = 'daily'; render(); }
+      $('play').textContent = 'إيقاف';
+      timer = setInterval(function () { setDay((day + 1) % dates.length); }, 700);
+    };
+    $('rot').onclick = function () { controls.autoRotate = !controls.autoRotate; $('rot').setAttribute('aria-pressed', String(controls.autoRotate)); $('rot').classList.toggle('primary', controls.autoRotate); };
+    document.querySelectorAll('[data-r]').forEach(function (b) {
+      b.onclick = function () {
+        var r = b.getAttribute('data-r');
+        if (r === 'last30') { var t1 = iso(new Date(Date.now() - 864e5)); $('to').value = t1; $('from').value = addDays(t1, -29); $('src').value = 'synop'; $('mode').value = 'total'; }
+        else { var p = r.split(','); $('from').value = p[0]; $('to').value = p[1]; $('mode').value = 'daily'; }
+        run();
+      };
+    });
+    run();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
