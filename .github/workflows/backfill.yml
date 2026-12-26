@@ -5,6 +5,7 @@ on:
     inputs:
       from_year: { description: 'من سنة', default: '1999' }
       to_year: { description: 'إلى سنة', default: '2026' }
+      halves: { description: 'both أو h1 (يناير-يونيو) أو h2 (يوليو-ديسمبر)', default: 'both' }
 permissions:
   contents: write
 jobs:
@@ -20,8 +21,8 @@ jobs:
           a,b=int("${{ inputs.from_year }}"),int("${{ inputs.to_year }}")
           parts=[]
           for y in range(b,a-1,-1):
-              parts.append({"from":f"{y}-07","to":f"{y}-12"})
-              parts.append({"from":f"{y}-01","to":f"{y}-06"})
+              if "${{ inputs.halves }}" in ("both","h2"): parts.append({"from":f"{y}-07","to":f"{y}-12"})
+              if "${{ inputs.halves }}" in ("both","h1"): parts.append({"from":f"{y}-01","to":f"{y}-06"})
           print("parts="+json.dumps(parts))
           PY
   fetch:
@@ -43,11 +44,15 @@ jobs:
         run: |
           git config user.name "synop-archive-bot"
           git config user.email "synop-archive-bot@users.noreply.github.com"
-          git add data
-          git diff --cached --quiet && exit 0
-          git commit -m "backfill ${{ matrix.part.from }}..${{ matrix.part.to }}"
+          rm -rf /tmp/mine && mkdir -p /tmp/mine && cp -r data /tmp/mine/data
           for i in 1 2 3 4 5 6; do
-            git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0
+            git fetch origin ${{ github.ref_name }}
+            git reset --hard origin/${{ github.ref_name }}
+            node scripts/merge.mjs /tmp/mine/data data
+            git add data
+            git diff --cached --quiet && exit 0
+            git commit -m "backfill ${{ matrix.part.from }}..${{ matrix.part.to }}"
+            git push origin HEAD:${{ github.ref_name }} && exit 0
             sleep $((RANDOM % 20 + 5))
           done
           exit 1
